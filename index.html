@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>3D Dynamic Plotter</title>
+  <meta name="description" content="A mobile-friendly 3D relationship and dynamic plotter with customizable axes, multiple points, smart view, rotation, and image export." />
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <style>
+    :root {
+      --bg: #f7f6f3;
+      --panel: rgba(255,255,255,0.82);
+      --panel-solid: #ffffff;
+      --text: #151515;
+      --muted: #666;
+      --border: rgba(0,0,0,0.08);
+      --shadow: 0 10px 30px rgba(0,0,0,0.08);
+      --radius: 18px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background:
+        radial-gradient(circle at top left, rgba(255,255,255,0.9), transparent 40%),
+        linear-gradient(180deg, #faf9f6 0%, #f5f3ee 100%);
+      color: var(--text);
+      font-family: Inter, Arial, sans-serif;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    .wrap {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 16px 14px 34px;
+    }
+
+    .hero {
+      background: linear-gradient(135deg, rgba(255,255,255,0.86), rgba(255,255,255,0.72));
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      box-shadow: var(--shadow);
+      padding: 18px 16px;
+      margin-bottom: 14px;
+      backdrop-filter: blur(10px);
+    }
+
+    .eyebrow {
+      display: inline-block;
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    h1 {
+      margin: 0 0 8px 0;
+      font-size: 30px;
+      line-height: 1.02;
+    }
+
+    .sub {
+      font-size: 14px;
+      line-height: 1.45;
+      color: var(--muted);
+      max-width: 760px;
+    }
+
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .grid {
+      display: grid;
+      gap: 12px;
+    }
+
+    .grid-2 {
+      grid-template-columns: 1fr;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(10px);
+      padding: 14px;
+    }
+
+    label {
+      display: block;
+      font-weight: 700;
+      font-size: 14px;
+      margin-bottom: 6px;
+    }
+
+    .small {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.35;
+      margin-bottom: 8px;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    button {
+      width: 100%;
+      min-height: 44px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      padding: 10px 12px;
+      font-size: 16px;
+      background: var(--panel-solid);
+      color: var(--text);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: #222;
+      margin: 8px 0 0;
+    }
+
+    button {
+      cursor: pointer;
+      font-weight: 700;
+      transition: transform 0.08s ease, opacity 0.12s ease;
+    }
+
+    button:hover { opacity: 0.96; }
+    button:active { transform: translateY(1px); }
+
+    .two,
+    .axis-grid,
+    .toggle-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .toggle-grid {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .checkline {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 38px;
+      font-size: 14px;
+    }
+
+    .checkline input {
+      width: auto;
+      margin: 0;
+      transform: scale(1.1);
+    }
+
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+    }
+
+    .pill {
+      display: inline-block;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.82);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .point-card {
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      background: rgba(255,255,255,0.55);
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+
+    .point-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .chip {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      display: inline-block;
+      flex: 0 0 auto;
+    }
+
+    .slider-row {
+      margin-bottom: 10px;
+    }
+
+    .slider-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      margin-bottom: 2px;
+    }
+
+    .slider-head input[type="number"] {
+      width: 72px;
+      min-height: 36px;
+      padding: 6px 8px;
+      font-size: 15px;
+    }
+
+    .axis-ends {
+      display: flex;
+      justify-content: space-between;
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 4px;
+      gap: 12px;
+    }
+
+    #plot {
+      width: 100%;
+      height: 58vh;
+      min-height: 420px;
+      border-radius: 20px;
+      overflow: hidden;
+      background: rgba(255,255,255,0.75);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      margin-top: 2px;
+      margin-bottom: 12px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: rgba(255,255,255,0.82);
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      font-size: 13px;
+    }
+
+    th, td {
+      padding: 10px;
+      text-align: left;
+      border-bottom: 1px solid rgba(0,0,0,0.06);
+      vertical-align: top;
+    }
+
+    th {
+      background: rgba(255,255,255,0.92);
+    }
+
+    .footer {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.45;
+      margin-top: 12px;
+    }
+
+    @media (min-width: 860px) {
+      .grid-2 {
+        grid-template-columns: 1fr 1fr;
+      }
+      #plot {
+        height: 760px;
+      }
+      .wrap {
+        padding-top: 22px;
+      }
+      h1 {
+        font-size: 40px;
+      }
+    }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <section class="hero">
+    <div class="eyebrow">Interactive Tool</div>
+    <h1>3D Dynamic Plotter</h1>
+    <div class="sub">
+      Plot people, dynamics, archetypes, moods, or anything else in a customizable 3D space. Built to work cleanly on phones, easy to share, and flexible enough for Stories, group chats, or your own site.
+    </div>
+    <div class="cta-row">
+      <button id="shareBtnTop">Copy page URL</button>
+      <button id="exportBtnTop">Export PNG</button>
+      <button id="autoViewBtnTop">Smart auto-view</button>
+    </div>
+    <div class="pill-row">
+      <span class="pill">Mobile-friendly</span>
+      <span class="pill">Custom axis names</span>
+      <span class="pill">Multiple points</span>
+      <span class="pill">3D rotation</span>
+      <span class="pill">Public-share ready</span>
+    </div>
+  </section>
+
+  <div class="grid grid-2">
+    <section class="card">
+      <label for="pointCount">How many points?</label>
+      <div class="small">Choose from 1 to 12, then build your point controls.</div>
+      <div class="two">
+        <input id="pointCount" type="number" min="1" max="12" value="3">
+        <button id="buildBtn">Build points</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <label>Axis names</label>
+      <div class="small">Rename the ends of each axis.</div>
+      <div class="axis-grid">
+        <input id="xNeg" type="text" value="Passive">
+        <input id="xPos" type="text" value="Active">
+        <input id="yNeg" type="text" value="Bottom">
+        <input id="yPos" type="text" value="Top">
+        <input id="zNeg" type="text" value="People-pleaser">
+        <input id="zPos" type="text" value="Brat">
+      </div>
+    </section>
+
+    <section class="card">
+      <label>View tools</label>
+      <div class="two">
+        <button id="autoViewBtn">Smart auto-view</button>
+        <button id="resetViewBtn">Reset view</button>
+      </div>
+      <div style="height:8px"></div>
+      <div class="two">
+        <button id="exportBtn">Export PNG</button>
+        <button id="shareBtn">Copy page URL</button>
+      </div>
+      <div class="checkline" style="margin-top:10px;">
+        <input id="rotateToggle" type="checkbox">
+        <span>Auto-rotate in 3D</span>
+      </div>
+      <div class="small">Rotation speed</div>
+      <input id="rotateSpeed" type="range" min="1" max="100" value="28">
+    </section>
+
+    <section class="card">
+      <label>Display toggles</label>
+      <div class="toggle-grid">
+        <label class="checkline"><input id="showAxisLabels" type="checkbox" checked> Axis labels</label>
+        <label class="checkline"><input id="showPointLabels" type="checkbox" checked> Point labels</label>
+        <label class="checkline"><input id="showDistanceTable" type="checkbox" checked> Distance table</label>
+        <label class="checkline"><input id="showHover" type="checkbox" checked> Hover cards</label>
+        <label class="checkline"><input id="showGrid" type="checkbox" checked> Grid</label>
+        <label class="checkline"><input id="showLegend" type="checkbox" checked> Legend</label>
+      </div>
+    </section>
+  </div>
+
+  <section class="card" id="controls"></section>
+  <div id="plot"></div>
+  <div id="distanceWrap"></div>
+
+  <div class="footer">
+    To publish this as a real public link, upload this file as <strong>index.html</strong> to a GitHub Pages repo, Netlify site, or Vercel project.
+  </div>
+</div>
+
+<script>
+  const palette = [
+    '#e41a1c', '#377eb8', '#4daf4a', '#984ea3',
+    '#ff7f00', '#a65628', '#f781bf', '#999999',
+    '#17becf', '#bcbd22', '#1f77b4', '#d62728'
+  ];
+
+  const pointCountInput = document.getElementById('pointCount');
+  const controlsDiv = document.getElementById('controls');
+  const distanceWrap = document.getElementById('distanceWrap');
+  const rotateToggle = document.getElementById('rotateToggle');
+  const rotateSpeed = document.getElementById('rotateSpeed');
+
+  let rotationTimer = null;
+  let currentCameraAngle = 0;
+
+  function clamp(v) {
+    v = parseInt(v, 10);
+    if (isNaN(v)) return 0;
+    return Math.max(-5, Math.min(5, v));
+  }
+
+  function clampCount(v) {
+    v = parseInt(v, 10);
+    if (isNaN(v)) return 3;
+    return Math.max(1, Math.min(12, v));
+  }
+
+  function safeText(id) {
+    const v = document.getElementById(id).value.trim();
+    return v || document.getElementById(id).defaultValue || '';
+  }
+
+  function axisLine(start, end) {
+    return {
+      type: 'scatter3d',
+      mode: 'lines',
+      x: [start[0], end[0]],
+      y: [start[1], end[1]],
+      z: [start[2], end[2]],
+      line: { width: 6, color: '#666' },
+      hoverinfo: 'skip',
+      showlegend: false
+    };
+  }
+
+  function arrowheadTrace(base, tip, color='#666') {
+    return {
+      type: 'cone',
+      x: [base[0]],
+      y: [base[1]],
+      z: [base[2]],
+      u: [tip[0] - base[0]],
+      v: [tip[1] - base[1]],
+      w: [tip[2] - base[2]],
+      anchor: 'tip',
+      sizemode: 'absolute',
+      sizeref: 0.48,
+      colorscale: [[0, color], [1, color]],
+      showscale: false,
+      hoverinfo: 'skip',
+      showlegend: false
+    };
+  }
+
+  function axisLabel(pos, text) {
+    return {
+      type: 'scatter3d',
+      mode: 'text',
+      x: [pos[0]],
+      y: [pos[1]],
+      z: [pos[2]],
+      text: [text],
+      textfont: { size: 15, color: '#222' },
+      hoverinfo: 'skip',
+      showlegend: false
+    };
+  }
+
+  function bindAxisNameInputs() {
+    ['xNeg','xPos','yNeg','yPos','zNeg','zPos'].forEach(id => {
+      document.getElementById(id).addEventListener('input', () => {
+        renderPointControls();
+        updatePlot();
+      });
+    });
+  }
+
+  function renderPointControls() {
+    const count = clampCount(pointCountInput.value);
+    pointCountInput.value = count;
+
+    let html = '<label>Points</label><div class="small">Use sliders or type exact values.</div>';
+
+    for (let i = 0; i < count; i++) {
+      const letter = String.fromCharCode(65 + i);
+      const color = palette[i % palette.length];
+      const existingName = document.getElementById(`name_${i}`)?.value || letter;
+      const existingX = document.getElementById(`x_${i}`)?.value || 0;
+      const existingY = document.getElementById(`y_${i}`)?.value || 0;
+      const existingZ = document.getElementById(`z_${i}`)?.value || 0;
+
+      html += `
+        <div class="point-card">
+          <div class="point-title"><span class="chip" style="background:${color};"></span>Point ${letter}</div>
+
+          <label for="name_${i}">Name</label>
+          <input type="text" id="name_${i}" value="${existingName}">
+
+          <div class="slider-row">
+            <div class="slider-head"><strong>X</strong><input type="number" id="xnum_${i}" min="-5" max="5" step="1" value="${existingX}"></div>
+            <input type="range" id="x_${i}" min="-5" max="5" step="1" value="${existingX}">
+            <div class="axis-ends"><span>${safeText('xNeg')}</span><span>${safeText('xPos')}</span></div>
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-head"><strong>Y</strong><input type="number" id="ynum_${i}" min="-5" max="5" step="1" value="${existingY}"></div>
+            <input type="range" id="y_${i}" min="-5" max="5" step="1" value="${existingY}">
+            <div class="axis-ends"><span>${safeText('yNeg')}</span><span>${safeText('yPos')}</span></div>
+          </div>
+
+          <div class="slider-row" style="margin-bottom:0;">
+            <div class="slider-head"><strong>Z</strong><input type="number" id="znum_${i}" min="-5" max="5" step="1" value="${existingZ}"></div>
+            <input type="range" id="z_${i}" min="-5" max="5" step="1" value="${existingZ}">
+            <div class="axis-ends"><span>${safeText('zNeg')}</span><span>${safeText('zPos')}</span></div>
+          </div>
+        </div>
+      `;
+    }
+
+    controlsDiv.innerHTML = html;
+    for (let i = 0; i < count; i++) bindPointInputs(i);
+  }
+
+  function bindPointInputs(i) {
+    const x = document.getElementById(`x_${i}`);
+    const y = document.getElementById(`y_${i}`);
+    const z = document.getElementById(`z_${i}`);
+    const xnum = document.getElementById(`xnum_${i}`);
+    const ynum = document.getElementById(`ynum_${i}`);
+    const znum = document.getElementById(`znum_${i}`);
+    const name = document.getElementById(`name_${i}`);
+
+    function sync(a, b) {
+      a.addEventListener('input', () => {
+        const v = clamp(a.value);
+        a.value = v;
+        b.value = v;
+        updatePlot();
+      });
+      b.addEventListener('input', () => {
+        const v = clamp(b.value);
+        b.value = v;
+        a.value = v;
+        updatePlot();
+      });
+    }
+
+    sync(x, xnum);
+    sync(y, ynum);
+    sync(z, znum);
+
+    name.addEventListener('input', updatePlot);
+  }
+
+  function getPoints() {
+    const count = clampCount(pointCountInput.value);
+    const points = [];
+
+    for (let i = 0; i < count; i++) {
+      const fallback = String.fromCharCode(65 + i);
+      const name = (document.getElementById(`name_${i}`)?.value || fallback).trim() || fallback;
+      const x = clamp(document.getElementById(`x_${i}`)?.value || 0);
+      const y = clamp(document.getElementById(`y_${i}`)?.value || 0);
+      const z = clamp(document.getElementById(`z_${i}`)?.value || 0);
+
+      if (document.getElementById(`xnum_${i}`)) document.getElementById(`xnum_${i}`).value = x;
+      if (document.getElementById(`ynum_${i}`)) document.getElementById(`ynum_${i}`).value = y;
+      if (document.getElementById(`znum_${i}`)) document.getElementById(`znum_${i}`).value = z;
+
+      points.push({
+        name, x, y, z,
+        color: palette[i % palette.length]
+      });
+    }
+
+    return points;
+  }
+
+  function buildDistanceTable(points) {
+    if (!document.getElementById('showDistanceTable').checked || points.length < 2) {
+      distanceWrap.innerHTML = '';
+      return;
+    }
+
+    let html = '<table><thead><tr><th>Pair</th><th>Distance</th><th>Differences</th></tr></thead><tbody>';
+    for (let i = 0; i < points.length; i++) {
+      for (let j = i + 1; j < points.length; j++) {
+        const dx = Math.abs(points[i].x - points[j].x);
+        const dy = Math.abs(points[i].y - points[j].y);
+        const dz = Math.abs(points[i].z - points[j].z);
+        const dist = Math.sqrt(dx*dx + dy*dy + dz*dz);
+
+        html += `<tr>
+          <td><span class="chip" style="background:${points[i].color};"></span>${points[i].name} ↔ <span class="chip" style="background:${points[j].color};"></span>${points[j].name}</td>
+          <td>${dist.toFixed(2)}</td>
+          <td>X Δ ${dx} | Y Δ ${dy} | Z Δ ${dz}</td>
+        </tr>`;
+      }
+    }
+    html += '</tbody></table>';
+    distanceWrap.innerHTML = html;
+  }
+
+  function smartCamera(points) {
+    if (!points.length) return {eye: {x: 1.45, y: 1.45, z: 1.15}};
+
+    let meanX = 0, meanY = 0, meanZ = 0;
+    points.forEach(p => { meanX += p.x; meanY += p.y; meanZ += p.z; });
+    meanX /= points.length; meanY /= points.length; meanZ /= points.length;
+
+    let spreadX = 0, spreadY = 0, spreadZ = 0;
+    points.forEach(p => {
+      spreadX += Math.abs(p.x - meanX);
+      spreadY += Math.abs(p.y - meanY);
+      spreadZ += Math.abs(p.z - meanZ);
+    });
+
+    const ex = (spreadY + spreadZ + 1.0) / 6 + 1.0;
+    const ey = (spreadX + spreadZ + 1.0) / 6 + 1.0;
+    const ez = (spreadX + spreadY + 1.0) / 7 + 0.95;
+
+    const sx = meanX >= 0 ? -1 : 1;
+    const sy = meanY >= 0 ? -1 : 1;
+
+    return {
+      eye: { x: sx * ex, y: sy * ey, z: ez },
+      center: { x: meanX * 0.02, y: meanY * 0.02, z: meanZ * 0.01 }
+    };
+  }
+
+  function updatePlot(useSmartView=false) {
+    const points = getPoints();
+    const showAxisLabels = document.getElementById('showAxisLabels').checked;
+    const showPointLabels = document.getElementById('showPointLabels').checked;
+    const showHover = document.getElementById('showHover').checked;
+    const showGrid = document.getElementById('showGrid').checked;
+    const showLegend = document.getElementById('showLegend').checked;
+
+    const traces = [
+      axisLine([-5,0,0], [5,0,0]),
+      axisLine([0,-5,0], [0,5,0]),
+      axisLine([0,0,-5], [0,0,5]),
+
+      arrowheadTrace([4.15,0,0], [5.2,0,0]),
+      arrowheadTrace([-4.15,0,0], [-5.2,0,0]),
+      arrowheadTrace([0,4.15,0], [0,5.2,0]),
+      arrowheadTrace([0,-4.15,0], [0,-5.2,0]),
+      arrowheadTrace([0,0,4.15], [0,0,5.2]),
+      arrowheadTrace([0,0,-4.15], [0,0,-5.2])
+    ];
+
+    if (showAxisLabels) {
+      traces.push(axisLabel([-5.78,0,0], `${safeText('xNeg')} (-5)`));
+      traces.push(axisLabel([5.78,0,0], `${safeText('xPos')} (+5)`));
+      traces.push(axisLabel([0,-5.78,0], `${safeText('yNeg')} (-5)`));
+      traces.push(axisLabel([0,5.78,0], `${safeText('yPos')} (+5)`));
+      traces.push(axisLabel([0,0,-5.78], `${safeText('zNeg')} (-5)`));
+      traces.push(axisLabel([0,0,5.78], `${safeText('zPos')} (+5)`));
+    }
+
+    points.forEach(p => {
+      traces.push({
+        type: 'scatter3d',
+        mode: showPointLabels ? 'markers+text' : 'markers',
+        x: [p.x],
+        y: [p.y],
+        z: [p.z],
+        text: [`${p.name} (${p.x}, ${p.y}, ${p.z})`],
+        textposition: 'top center',
+        textfont: { size: 19, color: p.color },
+        marker: { size: 7, color: p.color },
+        name: p.name,
+        showlegend: showLegend,
+        hovertemplate: showHover
+          ? `<b>${p.name}</b><br>X: ${p.x}<br>Y: ${p.y}<br>Z: ${p.z}<extra></extra>`
+          : '<extra></extra>'
+      });
+    });
+
+    const tickvals = [];
+    for (let i = -5; i <= 5; i++) tickvals.push(i);
+
+    const layout = {
+      margin: {l: 0, r: 0, b: 0, t: 0},
+      paper_bgcolor: 'rgba(0,0,0,0)',
+      plot_bgcolor: 'rgba(0,0,0,0)',
+      showlegend: showLegend,
+      legend: {
+        x: 0.01, y: 0.99,
+        bgcolor: 'rgba(255,255,255,0.78)',
+        font: {size: 12}
+      },
+      scene: {
+        xaxis: {
+          range: [-6, 6],
+          tickvals,
+          showgrid: showGrid,
+          zeroline: true,
+          showbackground: showGrid
+        },
+        yaxis: {
+          range: [-6, 6],
+          tickvals,
+          showgrid: showGrid,
+          zeroline: true,
+          showbackground: showGrid
+        },
+        zaxis: {
+          range: [-6, 6],
+          tickvals,
+          showgrid: showGrid,
+          zeroline: true,
+          showbackground: showGrid
+        },
+        aspectmode: 'cube',
+        camera: useSmartView ? smartCamera(points) : undefined
+      }
+    };
+
+    Plotly.react('plot', traces, layout, {
+      responsive: true,
+      displayModeBar: true,
+      modeBarButtonsToRemove: ['select2d', 'lasso2d']
+    });
+
+    buildDistanceTable(points);
+  }
+
+  function startRotation() {
+    stopRotation();
+    rotationTimer = setInterval(() => {
+      if (!rotateToggle.checked) return;
+      const speed = parseInt(rotateSpeed.value, 10) || 28;
+      currentCameraAngle += speed / 1200;
+      const radius = 2.0;
+      const eye = {
+        x: Math.cos(currentCameraAngle) * radius,
+        y: Math.sin(currentCameraAngle) * radius,
+        z: 1.12 + 0.12 * Math.sin(currentCameraAngle * 0.7)
+      };
+      Plotly.relayout('plot', {'scene.camera.eye': eye});
+    }, 40);
+  }
+
+  function stopRotation() {
+    if (rotationTimer) clearInterval(rotationTimer);
+    rotationTimer = null;
+  }
+
+  async function copyUrl() {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      alert('Page URL copied.');
+    } catch (e) {
+      alert('Could not copy the URL on this device/browser.');
+    }
+  }
+
+  function exportPng() {
+    Plotly.downloadImage('plot', {format: 'png', filename: '3d_dynamic_plotter'});
+  }
+
+  document.getElementById('buildBtn').addEventListener('click', () => {
+    renderPointControls();
+    updatePlot();
+  });
+
+  document.getElementById('autoViewBtn').addEventListener('click', () => updatePlot(true));
+  document.getElementById('autoViewBtnTop').addEventListener('click', () => updatePlot(true));
+
+  document.getElementById('resetViewBtn').addEventListener('click', () => {
+    Plotly.relayout('plot', {'scene.camera': {eye: {x: 1.45, y: 1.45, z: 1.15}}});
+  });
+
+  document.getElementById('exportBtn').addEventListener('click', exportPng);
+  document.getElementById('exportBtnTop').addEventListener('click', exportPng);
+
+  document.getElementById('shareBtn').addEventListener('click', copyUrl);
+  document.getElementById('shareBtnTop').addEventListener('click', copyUrl);
+
+  [
+    'showAxisLabels','showPointLabels','showDistanceTable',
+    'showHover','showGrid','showLegend'
+  ].forEach(id => {
+    document.getElementById(id).addEventListener('change', updatePlot);
+  });
+
+  rotateToggle.addEventListener('change', () => {
+    if (rotateToggle.checked) startRotation();
+    else stopRotation();
+  });
+
+  rotateSpeed.addEventListener('input', () => {
+    if (rotateToggle.checked) startRotation();
+  });
+
+  bindAxisNameInputs();
+  renderPointControls();
+  updatePlot();
+  startRotation();
+</script>
+</body>
+</html>
